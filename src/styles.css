@@ -1,0 +1,63 @@
+@import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap');
+:root{font-family:Manrope,Arial,sans-serif;color:#eee9df;background:#050505;font-synthesis:none;text-rendering:optimizeLegibility}
+*{box-sizing:border-box}
+body{margin:0;min-width:900px;min-height:100vh;background:radial-gradient(ellipse at 50% 45%,#110b0a 0%,#070606 44%,#040404 100%)}
+button{font:inherit;color:inherit;cursor:pointer}
+.app-shell{min-height:100vh}
+.topbar{height:68px;border-bottom:1px solid #ffffff12;display:flex;align-items:center;justify-content:space-between;padding:0 42px;background:#050505d9}
+.brand{display:flex;align-items:center;gap:11px;font-size:13px;font-weight:800;letter-spacing:2.6px}
+.brand-mark{width:29px;height:29px;border:1px solid #b34a37;color:#df634b;display:grid;place-items:center;transform:rotate(-8deg)}
+.brand-accent{color:#cf614b}
+.version{font:9px 'DM Mono';color:#766c60;border:1px solid #33251f;padding:4px 6px;letter-spacing:1px;margin-left:5px}
+.top-actions{display:flex;align-items:center;gap:12px;font:9px 'DM Mono';letter-spacing:1.3px;color:#9d9589}
+.status-dot,.track-tags i,.stage-meta i{width:6px;height:6px;border-radius:50%;background:#bd6047;display:inline-block;box-shadow:0 0 9px #c34b35}
+.icon-button{background:transparent;border:1px solid #ffffff20;width:34px;height:34px;display:grid;place-items:center;color:#a59a8d}
+.workspace{width:min(1050px,calc(100% - 100px));margin:43px auto 26px;position:relative}
+.section-heading{display:flex;align-items:end;justify-content:space-between;margin-bottom:17px}
+.eyebrow{font:9px 'DM Mono';letter-spacing:2px;color:#9d654e;margin:0 0 8px}
+.section-heading h1{font-size:24px;letter-spacing:-.8px;margin:0;font-weight:600}
+.section-heading h1 span{color:#82786c;font-weight:400}
+.mode-select{background:#100e0d;border:1px solid #4b2a23;padding:9px 12px;color:#d5b79b;display:flex;gap:18px;align-items:center;font-size:11px}
+.visual-stage{height:450px;background:#030303;position:relative;overflow:hidden;border:1px solid #1b100e;box-shadow:0 18px 80px #000}
+.red-frame{position:absolute;inset:25px 28px;border:1px solid transparent;pointer-events:none}
+.frame-corner{position:absolute;width:24%;height:1px;background:#9f211c;box-shadow:0 0 8px #8b1712}
+.frame-corner:after{content:'';position:absolute;width:1px;height:48px;background:#9f211c;box-shadow:0 0 8px #8b1712}
+.tl{top:0;left:0}.tl:after{top:0;left:0}
+.tr{top:0;right:0}.tr:after{top:0;right:0}
+.bl{bottom:0;left:0}.bl:after{bottom:0;left:0}
+.br{bottom:0;right:0}.br:after{bottom:0;right:0}
+.stage-meta,.stage-footer{position:absolute;left:48px;right:48px;display:flex;justify-content:space-between;font:8px 'DM Mono';letter-spacing:1.6px;color:#665b4e;z-index:2}
+.stage-meta{top:38px}.stage-meta i{margin-left:5px;width:5px;height:5px}
+.stage-footer{bottom:28px;color:#62584d}
+.branch-canvas{position:absolute;inset:0;width:100%;height:100%}
+.active-lyric{position:absolute;left:50%;top:51%;transform:translate(-50%,-50%);font-size:26px;font-weight:600;letter-spacing:.2px;color:#f1d0a0;text-shadow:0 0 22px #b94a2a80;pointer-events:none;white-space:nowrap}
+.track-row{display:flex;align-items:center;gap:16px;padding:20px 5px 17px;border-bottom:1px solid #ffffff12}
+.album-art{width:62px;height:62px;flex:none;position:relative;overflow:hidden;background:linear-gradient(145deg,#3c1716,#110d0c 65%,#6e291c);border:1px solid #5d3025;display:flex;align-items:end;padding:7px;color:#e3b48b;font-size:8px;line-height:1.1;font-weight:800;letter-spacing:1px}
+.album-sun{position:absolute;width:20px;height:20px;border-radius:50%;background:#e67c3e;top:9px;right:12px;box-shadow:0 0 18px #f0783b}
+.album-mountain{position:absolute;bottom:16px;left:-5px;width:80px;height:25px;background:#160e10;clip-path:polygon(0 100%,36% 0,58% 68%,76% 22%,100% 100%)}
+.album-art span{position:relative;z-index:1}
+.track-info{flex:1}.track-info h2{font-size:14px;font-weight:600;margin:0 0 5px}
+.track-info p{font-size:11px;color:#8b8176;margin:0}
+.track-info p span{color:#aa5b42;padding:0 5px}
+.track-tags{display:flex;gap:13px;margin-top:9px;font:8px 'DM Mono';letter-spacing:1px;color:#8c7258}
+.track-tags i{width:5px;height:5px;margin-right:5px}
+.expand-button{margin-left:auto}
+.player{display:flex;align-items:center;gap:19px;padding:18px 4px 10px}
+.player-controls{display:flex;align-items:center;gap:13px}
+.transport{background:none;border:0;color:#8d8173;padding:5px}
+.play-button{width:34px;height:34px;border-radius:50%;border:0;background:#b94c38;color:#fff;display:grid;place-items:center;box-shadow:0 0 20px #9e2f2550}
+.timeline{flex:1}
+.time-labels{display:flex;justify-content:space-between;color:#80766b;font:9px 'DM Mono';margin-bottom:8px}
+.timeline input,.settings-pop input{width:100%;appearance:none;height:2px;background:linear-gradient(to right,#b9513d var(--progress,50%),#3b302b var(--progress,50%));outline:0}
+.timeline input::-webkit-slider-thumb,.settings-pop input::-webkit-slider-thumb{appearance:none;width:8px;height:8px;border-radius:50%;background:#e0a17b;box-shadow:0 0 8px #c34c39}
+.volume-icon{color:#8c8176}.volume-label{font:9px 'DM Mono';color:#81776b}
+.bottom-note{display:flex;justify-content:space-between;margin-top:28px;color:#62594f;font:8px 'DM Mono';letter-spacing:1.3px}
+.bottom-note span:first-child{display:flex;align-items:center;gap:7px;color:#9a654f}
+.settings-pop{position:absolute;z-index:5;right:0;top:53px;width:270px;padding:17px;background:#100d0c;border:1px solid #573026;box-shadow:0 15px 40px #000}
+.settings-title{display:flex;justify-content:space-between;font-size:12px;margin-bottom:18px}
+.settings-title button{background:none;border:0;color:#9c8e7e;font-size:20px;line-height:12px}
+.settings-pop label{display:flex;justify-content:space-between;font-size:10px;color:#b5a99a;margin-bottom:12px}
+.settings-pop label strong{color:#e2a078}
+.settings-pop input{background:#47312a}
+.settings-pop p{font-size:9px;color:#81766b;line-height:1.5;margin:12px 0 0}
+@media(max-width:980px){.workspace{width:calc(100% - 40px);margin-top:28px}.topbar{padding:0 20px}}
