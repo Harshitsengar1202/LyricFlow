@@ -1,17 +1,18 @@
 {
   "name": "lyricflow",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
-  "description": "Cross-platform desktop lyrics visualizer with an animated Branches mode.",
+  "description": "Cross-platform desktop lyrics visualizer with Windows system media detection.",
   "main": "dist-electron/main.js",
   "scripts": {
     "dev": "vite",
-    "compile:electron": "esbuild electron/main.ts --bundle --platform=node --external:electron --outfile=dist-electron/main.js && esbuild electron/preload.ts --bundle --platform=node --external:electron --outfile=dist-electron/preload.js",
+    "compile:electron": "esbuild electron/main.ts --bundle --platform=node --external:electron --external:@coooookies/windows-smtc-monitor --outfile=dist-electron/main.js && esbuild electron/preload.ts --bundle --platform=node --external:electron --outfile=dist-electron/preload.js",
     "build:web": "tsc --noEmit && vite build",
     "build": "npm run build:web && npm run compile:electron && electron-builder",
     "electron:dev": "concurrently -k \"vite --host 127.0.0.1\" \"wait-on http://127.0.0.1:5173 && npm run compile:electron && cross-env VITE_DEV_SERVER_URL=http://127.0.0.1:5173 electron .\""
   },
   "dependencies": {
+    "@coooookies/windows-smtc-monitor": "^1.0.12",
     "framer-motion": "^11.11.17",
     "lucide-react": "^0.468.0",
     "react": "^18.3.1",
@@ -35,7 +36,7 @@
     "appId": "com.lyricflow.desktop",
     "productName": "LyricFlow",
     "directories": { "output": "release" },
-    "files": ["dist/**/*", "dist-electron/**/*", "package.json"],
+    "files": ["dist/**/*", "dist-electron/**/*", "package.json", "node_modules/**/*"],
     "mac": { "target": ["dmg"] },
     "win": { "target": ["nsis"] }
   }
