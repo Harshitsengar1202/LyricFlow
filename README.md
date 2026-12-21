@@ -2,99 +2,98 @@
 
 **A cross-platform desktop lyrics visualizer with an animated Branches mode.**
 
-LyricFlow is an original Electron + React desktop application concept inspired by the visual experience in the supplied reference reel. Its signature visualizer renders lyric words as warm-gold nodes connected by fine, evolving lines on a near-black stage, with a thin red angular frame and a highlighted active word.
+LyricFlow is an original Electron + React desktop application concept inspired by the supplied Verci Lyrics reference reel. Its signature visualizer renders lyric words as warm-gold nodes connected by fine, evolving lines on a near-black stage, with a thin red angular frame and a highlighted active word.
 
-> **Current status: prototype.** The current playback and lyrics are simulated demo data. Spotify, Apple Music, live lyrics retrieval, exact word-level synchronization, and the separate desktop overlay are not implemented yet.
+> **Current status: early integration prototype (v0.2.0).** The Windows desktop app now has a native System Media Transport Controls (SMTC/GSMTC) monitor that can detect exposed media sessions and display track metadata, playback state, and timeline position. The visualizer lyrics and playback controls are still demo-only. Live lyrics retrieval and synchronization, macOS/Linux media detection, YouTube Music-specific fallback, and the separate desktop overlay are not implemented yet.
 
-## Preview features
+## Implemented
 
 - Animated Canvas-based branching lyric network.
 - Active-word focus with warm gold and restrained red accents.
-- Play/pause and seek controls for the demo timeline.
+- Demo play/pause and seek controls, visibly labelled as preview.
 - Adjustable branch density.
-- Dark dashboard with track information and visualizer settings.
 - Electron desktop shell with context isolation enabled and Node integration disabled.
+- Windows system media-session detection through @coooookies/windows-smtc-monitor.
+- Safe, narrow preload IPC bridge for reading media metadata in the renderer.
+- Displays the current detected app, title, artist, album, play/pause state, and reported timeline.
+
+## Windows media detection notes
+
+- Requires Windows 10 version 1809 (build 17763) or newer.
+- Reads media sessions that publish Windows System Media Transport Controls metadata. It does not capture, record, or analyze audio.
+- Browser-based services such as YouTube Music are detectable only when the browser exposes a compatible Windows media session.
+- Some apps do not publish complete metadata or a reliable timeline. In those cases LyricFlow may show no session or incomplete information.
+- This milestone detects metadata only. It does not yet synchronize the demo lyric words to the detected playback position.
 
 ## Tech stack
 
-- Electron
-- React 18
-- TypeScript
-- Vite
-- Framer Motion
-- Canvas 2D
+- Electron, React 18, TypeScript, Vite
+- Framer Motion and Canvas 2D
+- @coooookies/windows-smtc-monitor (Windows native media-session bridge)
 - electron-builder
 
 ## Requirements
 
-- Node.js 20 or newer
-- npm
-- Windows 10/11 or macOS for the native desktop build
+- Node.js 20 or newer and npm
+- Windows 10 version 1809+ for system media detection
+- Windows or macOS for the configured desktop packaging targets
 
 ## Getting started
 
-```bash
-npm install
-npm run dev
-```
+    npm install
+    npm run dev
 
-The Vite preview runs in your browser. To run the Electron desktop shell during development:
+The Vite preview runs in your browser; native media detection is available only in the Electron desktop app.
 
-```bash
-npm run electron:dev
-```
+To run the Electron desktop shell during development:
 
-Build the renderer and package the desktop application for the current operating system:
+    npm run electron:dev
 
-```bash
-npm run build
-```
+Build and package the desktop application for the current operating system:
 
-Build targets are configured for a Windows NSIS installer and a macOS DMG. Build each platform on its supported operating system.
+    npm run build
+
+Build targets are configured for a Windows NSIS installer and a macOS DMG. Build each platform on its supported operating system. The Windows native media-session dependency is optional at runtime on non-Windows platforms.
 
 ## Project structure
 
-```text
-LyricFlow/
-├── electron/
-│   ├── main.ts
-│   └── preload.ts
-├── src/
-│   ├── components/
-│   │   └── BranchVisualizer.tsx
-│   ├── App.tsx
-│   ├── main.tsx
-│   ├── styles.css
-│   └── vite-env.d.ts
-├── index.html
-├── package.json
-├── tsconfig.json
-├── vite.config.ts
-├── PROMPT.md
-└── README.md
-```
+    LyricFlow/
+    ├── electron/
+    │   ├── main.ts
+    │   └── preload.ts
+    ├── src/
+    │   ├── components/
+    │   │   └── BranchVisualizer.tsx
+    │   ├── App.tsx
+    │   ├── main.tsx
+    │   ├── styles.css
+    │   └── vite-env.d.ts
+    ├── index.html
+    ├── package.json
+    ├── tsconfig.json
+    ├── vite.config.ts
+    ├── PROMPT.md
+    └── README.md
 
 ## Development roadmap
 
-1. **Prototype** — dashboard, simulated playback, animated Branches renderer.
-2. **Music provider** — Spotify OAuth 2.0 Authorization Code with PKCE and current playback detection.
-3. **Lyrics provider** — provider adapter for a legally usable lyrics source such as LRCLIB, including LRC parsing.
-4. **Synchronization** — line timestamps first; word-level timing only when provided or clearly marked as estimated.
-5. **Desktop overlay** — transparent, frameless, always-on-top BrowserWindow with position, monitor, opacity, and shortcut controls.
-6. **Polish** — settings persistence, accessibility, reduced-motion support, tests, and packaging verification.
+1. Prototype — dashboard and animated Branches renderer.
+2. System media detection — Windows SMTC/GSMTC metadata and playback timeline (implemented; needs runtime verification on a Windows machine).
+3. Lyrics provider — adapter for a legally usable lyrics source, including LRC parsing and track matching.
+4. Synchronization engine — drive line-level lyrics from media timeline; use word-level timing when supplied, or clearly label estimated word progression.
+5. Fallback playback — local audio + LRC when a system session is unavailable; investigate a supported YouTube Music browser integration only if needed.
+6. Platform adapters — evaluate native media-session support for macOS and Linux.
+7. Desktop overlay and polish — transparent always-on-top window, settings, accessibility, reduced motion, tests, and packaging verification.
 
 ## Important implementation notes
 
-- Do not put client secrets or long-lived access tokens in renderer code.
-- Keep Electron's `contextIsolation` enabled and `nodeIntegration` disabled.
-- Validate all IPC messages and expose only the minimum required preload API.
-- Do not scrape private music-service endpoints or bypass DRM.
+- Do not capture or record system audio. Use supported OS media-session metadata and timeline APIs.
+- A media session may be missing or incomplete even while sound is playing; do not claim universal detection.
+- Do not scrape private music-service endpoints, bypass DRM, or imply unsupported provider APIs exist.
+- Keep Electron context isolation enabled and Node integration disabled.
+- Validate IPC messages and expose only the minimum required preload API.
 - Do not claim exact word synchronization when the available lyrics contain only line-level timestamps.
-- Keep simulated demo playback visibly labelled as a demo.
-
-## Configuration
-
-No API credentials are required for the current demo prototype. When Spotify support is added, document required environment variables in `.env.example` and keep secrets out of source control.
+- Keep simulated demo playback and demo lyrics visibly labelled as a preview.
 
 ## License
 
