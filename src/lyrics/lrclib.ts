@@ -1,3 +1,4 @@
+import { parse as parseYaml } from 'yaml';
 export type TrackMetadata = {
   title: string;
   artist: string;
@@ -5,15 +6,19 @@ export type TrackMetadata = {
   duration?: number;
 };
 
+export type LyricWord = { word: string; time: number };
+
 export type LyricLine = {
   time: number;
   text: string;
+  words?: LyricWord[];
 };
 
 export type TrackLyrics = {
   trackName: string;
   artistName: string;
   synced: boolean;
+  wordSynced: boolean;
   lines: LyricLine[];
 };
 
@@ -25,6 +30,8 @@ type LrclibRecord = {
   plainLyrics?: string | null;
   syncedLyrics?: string | null;
   instrumental?: boolean;
+  hasWordSync?: boolean;
+  lyricsfile?: string | null;
 };
 
 const API = 'https://lrclib.net/api';
@@ -75,14 +82,55 @@ async function requestJson<T>(url: string, signal?: AbortSignal): Promise<T> {
   return response.json() as Promise<T>;
 }
 
+type LyricsfileWord = { text?: unknown; start_ms?: unknown };
+type LyricsfileLine = { text?: unknown; start_ms?: unknown; words?: LyricsfileWord[] };
+type LyricsfileDocument = { version?: unknown; lines?: LyricsfileLine[] };
+
+function parseWordSyncedLyrics(source: string): LyricLine[] {
+  try {
+    const document = parseYaml(source) as LyricsfileDocument;
+    if (document?.version !== '1.0' || !Array.isArray(document.lines)) return [];
+    const lines: LyricLine[] = [];
+    for (const line of document.lines) {
+      if (typeof line.text !== 'string' || typeof line.start_ms !== 'number') continue;
+      const words = Array.isArray(line.words)
+        ? line.words
+            .filter((word): word is LyricsfileWord => typeof word?.text === 'string' && typeof word.start_ms === 'number')
+            .map(word => ({ word: (word.text as string).trim(), time: (word.start_ms as number) / 1000 }))
+            .filter(word => word.word.length > 0)
+            .sort((a, b) => a.time - b.time)
+        : [];
+      lines.push({
+        time: line.start_ms / 1000,
+        text: line.text,
+        ...(words.length ? { words } : {}),
+      });
+    }
+    return lines.sort((a, b) => a.time - b.time);
+  } catch {
+    return [];
+  }
+}
+
 function toTrackLyrics(record: LrclibRecord, fallback: TrackMetadata): TrackLyrics | null {
   if (record.instrumental) return null;
+  const wordSyncedLines = record.lyricsfile ? parseWordSyncedLyrics(record.lyricsfile) : [];
+  if (wordSyncedLines.some(line => line.words?.length)) {
+    return {
+      trackName: record.trackName || fallback.title,
+      artistName: record.artistName || fallback.artist,
+      synced: true,
+      wordSynced: true,
+      lines: wordSyncedLines,
+    };
+  }
   const syncedLines = record.syncedLyrics ? parseLrc(record.syncedLyrics) : [];
   if (syncedLines.length) {
     return {
       trackName: record.trackName || fallback.title,
       artistName: record.artistName || fallback.artist,
       synced: true,
+      wordSynced: false,
       lines: syncedLines,
     };
   }
@@ -93,6 +141,7 @@ function toTrackLyrics(record: LrclibRecord, fallback: TrackMetadata): TrackLyri
     trackName: record.trackName || fallback.title,
     artistName: record.artistName || fallback.artist,
     synced: false,
+    wordSynced: false,
     lines: plainLines,
   };
 }
