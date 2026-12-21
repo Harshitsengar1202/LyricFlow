@@ -1,5 +1,5 @@
 type ParentPort = { postMessage: (message: unknown) => void; on: (event: 'message', listener: (event: { data: any }) => void) => void };
-declare const process: NodeJS.Process & { parentPort?: ParentPort };
+declare global { namespace NodeJS { interface Process { parentPort?: ParentPort } } }
 
 type NativeSession = {
   sourceAppId?: string;
