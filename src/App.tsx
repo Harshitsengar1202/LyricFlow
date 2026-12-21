@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { AudioLines, ChevronDown, Maximize2, Pause, Play, Settings2, SkipBack, SkipForward, Volume2, Waves } from 'lucide-react';
 import BranchVisualizer from './components/BranchVisualizer';
+import type { MediaSessionSnapshot } from './vite-env';
 
 const demoText = [
   "It's finally on windows",
@@ -21,6 +22,9 @@ export default function App() {
   const [elapsed, setElapsed] = useState(0);
   const [density, setDensity] = useState(6);
   const [showSettings, setShowSettings] = useState(false);
+  const [media, setMedia] = useState<MediaSessionSnapshot | null>(null);
+  const [mediaSupported, setMediaSupported] = useState(false);
+  const [mediaError, setMediaError] = useState<string | null>(null);
   const duration = 36;
   const active = useMemo(
     () => Math.max(0, lyrics.findIndex((l, i) => elapsed >= l.time && (i === lyrics.length - 1 || elapsed < lyrics[i + 1].time))),
@@ -33,7 +37,29 @@ export default function App() {
     return () => clearInterval(id);
   }, [playing]);
 
+  useEffect(() => {
+    if (!window.lyricflow) return;
+    let mounted = true;
+    window.lyricflow.getMediaSession()
+      .then(result => {
+        if (!mounted) return;
+        setMedia(result.snapshot);
+        setMediaSupported(result.supported);
+        setMediaError(result.unavailableReason);
+      })
+      .catch(error => setMediaError(error instanceof Error ? error.message : 'Media detection unavailable.'));
+    const unsubscribe = window.lyricflow.onMediaSessionChanged(snapshot => {
+      if (mounted) setMedia(snapshot);
+    });
+    return () => { mounted = false; unsubscribe(); };
+  }, []);
+
   const seek = (value: number) => setElapsed(Math.max(0, Math.min(duration, value)));
+  const hasMedia = Boolean(media?.title);
+  const sessionStatus = hasMedia ? (media?.isPlaying ? 'PLAYING' : 'PAUSED') : mediaSupported ? 'WAITING FOR MEDIA' : 'WINDOWS ONLY';
+  const trackTitle = media?.title ?? 'No system media detected';
+  const trackArtist = media?.artist || (hasMedia ? 'Artist unavailable' : 'Start playback in a supported app');
+  const sourceName = media?.sourceAppId ?? (mediaError ? 'MEDIA MONITOR UNAVAILABLE' : 'SYSTEM MEDIA SESSION');
 
   return (
     <main className="app-shell">
@@ -41,10 +67,10 @@ export default function App() {
         <div className="brand">
           <div className="brand-mark"><Waves size={18} /></div>
           <span>LYRIC<span className="brand-accent">FLOW</span></span>
-          <span className="version">BETA 0.1</span>
+          <span className="version">BETA 0.2</span>
         </div>
         <div className="top-actions">
-          <span className="status-dot" /> DEMO SESSION
+          <span className="status-dot" /> {sessionStatus}
           <button className="icon-button" onClick={() => setShowSettings(v => !v)} title="Settings"><Settings2 size={17} /></button>
         </div>
       </header>
@@ -60,22 +86,22 @@ export default function App() {
             <span className="frame-corner tl" /><span className="frame-corner tr" />
             <span className="frame-corner bl" /><span className="frame-corner br" />
           </div>
-          <div className="stage-meta"><span>LIVE LYRIC NETWORK</span><span>SYNC ENGINE <i /></span></div>
+          <div className="stage-meta"><span>VISUALIZER PREVIEW</span><span>MEDIA DETECTION <i /></span></div>
           <BranchVisualizer lyrics={lyrics} active={active} progress={elapsed / duration} playing={playing} density={density} />
           <AnimatePresence mode="wait">
             <motion.div key={active} className="active-lyric" initial={{ opacity: 0, y: 8, filter: 'blur(5px)' }} animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }} exit={{ opacity: 0, y: -6 }} transition={{ duration: .28 }}>
               {lyrics[active]?.word}
             </motion.div>
           </AnimatePresence>
-          <div className="stage-footer"><span>NODE {String(active + 1).padStart(2, '0')} / {String(lyrics.length).padStart(2, '0')}</span><span>BRANCH DENSITY {density}</span></div>
+          <div className="stage-footer"><span>DEMO NODE {String(active + 1).padStart(2, '0')} / {String(lyrics.length).padStart(2, '0')}</span><span>BRANCH DENSITY {density}</span></div>
         </div>
 
         <div className="track-row">
-          <div className="album-art"><div className="album-sun" /><div className="album-mountain" /><span>AFTER<br />HOURS</span></div>
+          <div className="album-art"><div className="album-sun" /><div className="album-mountain" /><span>LYRIC<br />FLOW</span></div>
           <div className="track-info">
-            <h2>It's Finally on Windows</h2>
-            <p>The Weeknd <span>·</span> Starboy (feat. Daft Punk)</p>
-            <div className="track-tags"><span><i /> DEMO TRACK</span><span>BRANCHES MODE</span></div>
+            <h2>{trackTitle}</h2>
+            <p>{trackArtist}{media?.album ? <><span>·</span>{media.album}</> : null}</p>
+            <div className="track-tags"><span><i /> {hasMedia ? sessionStatus : 'NO ACTIVE SESSION'}</span><span>{sourceName}</span></div>
           </div>
           <button className="icon-button expand-button" title="Fullscreen preview"><Maximize2 size={17} /></button>
         </div>
@@ -88,9 +114,9 @@ export default function App() {
           </div>
           <div className="timeline">
             <div className="time-labels"><span>{formatTime(elapsed)}</span><span>{formatTime(duration)}</span></div>
-            <input aria-label="Playback position" type="range" min="0" max={duration} step=".1" value={elapsed} onChange={e => seek(Number(e.target.value))} style={{ '--progress': `${elapsed / duration * 100}%` } as CSSProperties} />
+            <input aria-label="Demo visualizer position" type="range" min="0" max={duration} step=".1" value={elapsed} onChange={e => seek(Number(e.target.value))} style={{ '--progress': `${elapsed / duration * 100}%` } as CSSProperties} />
           </div>
-          <Volume2 size={17} className="volume-icon" /><span className="volume-label">80%</span>
+          <Volume2 size={17} className="volume-icon" /><span className="volume-label">DEMO</span>
         </div>
 
         {showSettings && (
@@ -104,7 +130,7 @@ export default function App() {
 
         <footer className="bottom-note">
           <span><AudioLines size={13} /> LYRICFLOW ENGINE</span>
-          <span>PLAYBACK IS SIMULATED IN THIS PREVIEW</span>
+          <span>{hasMedia ? 'MEDIA METADATA DETECTED · LYRIC SYNC IS NEXT' : mediaError ?? (mediaSupported ? 'PLAY A TRACK IN YOUTUBE MUSIC, A BROWSER OR A MEDIA PLAYER' : 'SYSTEM MEDIA DETECTION REQUIRES WINDOWS 10 1809+') }</span>
         </footer>
       </section>
     </main>
