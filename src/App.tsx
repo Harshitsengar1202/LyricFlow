@@ -167,7 +167,7 @@ export default function App() {
   const lyricLabel = lyricsStatus === 'loading'
     ? 'SEARCHING LRCLIB'
     : lyricsStatus === 'ready'
-      ? (lyrics?.synced ? 'SYNCED LYRICS' : 'UNSYNCED · ESTIMATED TIMING')
+      ? (lyrics?.synced ? 'SYNCED LINES · ESTIMATED WORDS' : 'UNSYNCED · ESTIMATED TIMING')
       : lyricsStatus === 'not-found'
         ? 'LYRICS NOT FOUND'
         : lyricsStatus === 'error'
