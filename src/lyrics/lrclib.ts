@@ -97,42 +97,44 @@ function toTrackLyrics(record: LrclibRecord, fallback: TrackMetadata): TrackLyri
   };
 }
 
+function normalizeTitle(value: string): string {
+  return value.toLowerCase()
+    .replace(/\([^)]*\)|\[[^\]]*\]/g, ' ')
+    .replace(/\b(acoustic|live|remaster(?:ed)?|radio edit|explicit|clean version|official audio|official video)\b/g, ' ')
+    .replace(/[^a-z0-9]/g, '');
+}
+
+function normalizeArtist(value: string): string {
+  return value.toLowerCase().replace(/\b(and|feat(?:uring)?|ft)\b|&/g, ' ').replace(/[^a-z0-9]/g, '');
+}
+
+function isMatchingRecord(record: LrclibRecord, track: TrackMetadata): boolean {
+  const recordTitle = normalizeTitle(record.trackName || '');
+  const requestedTitle = normalizeTitle(track.title);
+  const recordArtist = normalizeArtist(record.artistName || '');
+  const requestedArtist = normalizeArtist(track.artist);
+  if (!recordTitle || !requestedTitle || !recordArtist || !requestedArtist) return false;
+  const titleMatches = recordTitle === requestedTitle;
+  const artistMatches = recordArtist === requestedArtist || recordArtist.includes(requestedArtist) || requestedArtist.includes(recordArtist);
+  return titleMatches && artistMatches;
+}
+
 export async function fetchTrackLyrics(track: TrackMetadata, signal?: AbortSignal): Promise<TrackLyrics | null> {
   if (!track.title.trim() || !track.artist.trim()) return null;
-
-  const params = new URLSearchParams({
-    track_name: track.title,
-    artist_name: track.artist,
-  });
+  const params = new URLSearchParams({ track_name: track.title, artist_name: track.artist });
   if (track.album?.trim()) params.set('album_name', track.album);
   if (track.duration && track.duration > 0) params.set('duration', String(Math.round(track.duration)));
-
   try {
-    const exact = await requestJson<LrclibRecord>(`${API}/get?${params.toString()}`, signal);
-    return toTrackLyrics(exact, track);
+    const exact = await requestJson<LrclibRecord>(API + '/get?' + params.toString(), signal);
+    // Validate even /get: never trust a fuzzy API match blindly.
+    if (isMatchingRecord(exact, track)) return toTrackLyrics(exact, track);
   } catch (error) {
     if (signal?.aborted) throw error;
     if (!(error instanceof Error) || error.message !== 'Lyrics not found.') throw error;
   }
-
-  const searchParams = new URLSearchParams({
-    track_name: track.title,
-    artist_name: track.artist,
-  });
-  const results = await requestJson<LrclibRecord[]>(`${API}/search?${searchParams.toString()}`, signal);
-  const normalize = (value: string) => value.toLowerCase().replace(/[^a-z0-9]/g, '');
-  const title = normalize(track.title);
-  const artist = normalize(track.artist);
-  // Never silently use the first search result: LRCLIB may return unrelated
-  // versions/remixes or tracks with similar names. A wrong match is worse than no lyrics.
-  const best = results.find(item => {
-    const resultTitle = normalize(item.trackName || '');
-    const resultArtist = normalize(item.artistName || '');
-    return resultTitle === title && (
-      resultArtist === artist ||
-      resultArtist.split(/feat|featuring/).some(part => part === artist)
-    );
-  });
-
+  const searchParams = new URLSearchParams({ track_name: track.title, artist_name: track.artist });
+  const results = await requestJson<LrclibRecord[]>(API + '/search?' + searchParams.toString(), signal);
+  // Ignore common version suffixes, but still require the same artist and base title.
+  const best = results.find(item => isMatchingRecord(item, track));
   return best ? toTrackLyrics(best, track) : null;
 }
