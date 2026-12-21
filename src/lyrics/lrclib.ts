@@ -123,10 +123,16 @@ export async function fetchTrackLyrics(track: TrackMetadata, signal?: AbortSigna
   const normalize = (value: string) => value.toLowerCase().replace(/[^a-z0-9]/g, '');
   const title = normalize(track.title);
   const artist = normalize(track.artist);
-  const best = results.find(item =>
-    normalize(item.trackName || '') === title &&
-    normalize(item.artistName || '').includes(artist),
-  ) ?? results[0];
+  // Never silently use the first search result: LRCLIB may return unrelated
+  // versions/remixes or tracks with similar names. A wrong match is worse than no lyrics.
+  const best = results.find(item => {
+    const resultTitle = normalize(item.trackName || '');
+    const resultArtist = normalize(item.artistName || '');
+    return resultTitle === title && (
+      resultArtist === artist ||
+      resultArtist.split(/feat|featuring/).some(part => part === artist)
+    );
+  });
 
   return best ? toTrackLyrics(best, track) : null;
 }
