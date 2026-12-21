@@ -110,6 +110,11 @@ export default function App() {
     };
 
     return lines.flatMap((line, lineIndex) => {
+      // Use real per-word timestamps whenever LRCLIB supplies them.
+      if (line.words?.length) {
+        return line.words.map(item => ({ word: item.word, time: item.time }));
+      }
+
       const tokens = line.text.split(/\s+/).filter(Boolean);
       if (!tokens.length) return [];
 
@@ -167,7 +172,7 @@ export default function App() {
   const lyricLabel = lyricsStatus === 'loading'
     ? 'SEARCHING LRCLIB'
     : lyricsStatus === 'ready'
-      ? (lyrics?.synced ? 'SYNCED LINES · ESTIMATED WORDS' : 'UNSYNCED · ESTIMATED TIMING')
+      ? (lyrics?.wordSynced ? 'WORD-SYNCED · EXACT TIMING' : lyrics?.synced ? 'SYNCED LINES · ESTIMATED WORDS' : 'UNSYNCED · ESTIMATED TIMING')
       : lyricsStatus === 'not-found'
         ? 'LYRICS NOT FOUND'
         : lyricsStatus === 'error'
