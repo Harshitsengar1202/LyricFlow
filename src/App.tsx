@@ -102,19 +102,41 @@ export default function App() {
 
   const lines = lyrics?.lines ?? [];
   const words = useMemo<LyricWord[]>(() => {
+    const countSyllables = (value: string) => {
+      const word = value.toLowerCase().replace(/[^a-z]/g, '');
+      if (!word) return 1;
+      const groups = word.match(/[aeiouy]+/g)?.length ?? 1;
+      return Math.max(1, groups - (word.endsWith('e') && groups > 1 ? 1 : 0));
+    };
+
     return lines.flatMap((line, lineIndex) => {
       const tokens = line.text.split(/\s+/).filter(Boolean);
       if (!tokens.length) return [];
+
       const nextLineTime = lines[lineIndex + 1]?.time;
-      const available = nextLineTime !== undefined
-        ? Math.max(0.35, Math.min(6, nextLineTime - line.time))
-        : 3.5;
-      return tokens.map((word, wordIndex) => ({
-        word: word.replace(/[.,!?;:"]/g, ''),
-        time: line.time + (tokens.length === 1 ? 0 : (wordIndex / tokens.length) * available),
-      }));
+      const rawWindow = nextLineTime !== undefined
+        ? nextLineTime - line.time
+        : duration > line.time ? duration - line.time : 3.5;
+      const window = Math.max(0.5, Math.min(12, rawWindow || 3.5));
+      const weights = tokens.map(token => {
+        const clean = token.replace(/^[^a-z0-9]+|[^a-z0-9]+$/gi, '');
+        const syllables = countSyllables(clean);
+        const punctuationPause = /[,;:]$/.test(token) ? 0.35 : /[.!?]$/.test(token) ? 0.55 : 0;
+        return Math.max(1, syllables) + punctuationPause * 2;
+      });
+      const totalWeight = weights.reduce((sum, weight) => sum + weight, 0);
+      let elapsedWeight = 0;
+
+      return tokens.map((token, wordIndex) => {
+        const time = line.time + (elapsedWeight / totalWeight) * window;
+        elapsedWeight += weights[wordIndex];
+        return {
+          word: token.replace(/^[^a-z0-9]+|[^a-z0-9]+$/gi, ''),
+          time,
+        };
+      }).filter(item => item.word.length > 0);
     });
-  }, [lines]);
+  }, [lines, duration]);
 
   const activeLine = useMemo(() => {
     if (!lines.length) return -1;
@@ -141,6 +163,7 @@ export default function App() {
   const trackArtist = media?.artist || (hasMedia ? 'Artist unavailable' : 'Start playback in a supported app');
   const sourceName = media?.sourceAppId ?? (mediaError ? 'MEDIA MONITOR UNAVAILABLE' : 'SYSTEM MEDIA SESSION');
   const activeLineText = activeLine >= 0 ? lines[activeLine]?.text : '';
+  const activeWordText = activeWord >= 0 ? words[activeWord]?.word : '';
   const lyricLabel = lyricsStatus === 'loading'
     ? 'SEARCHING LRCLIB'
     : lyricsStatus === 'ready'
@@ -180,7 +203,7 @@ export default function App() {
           <BranchVisualizer lyrics={words} active={activeWord} progress={duration > 0 ? playbackPosition / duration : 0} playing={playing} density={density} />
           <AnimatePresence mode="wait">
             <motion.div key={activeLine >= 0 ? activeLine : lyricsStatus} className="active-lyric" initial={{ opacity: 0, y: 8, filter: 'blur(5px)' }} animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }} exit={{ opacity: 0, y: -6 }} transition={{ duration: .28 }}>
-              {activeLineText || (lyricsStatus === 'loading' ? 'Finding your lyrics…' : lyricsStatus === 'error' ? 'Lyrics unavailable' : lyricsStatus === 'not-found' ? 'No lyrics found for this track' : 'Play a track to begin')}
+              <><span>{activeWordText || (lyricsStatus === 'loading' ? 'Finding your lyrics…' : lyricsStatus === 'error' ? 'Lyrics unavailable' : lyricsStatus === 'not-found' ? 'No lyrics found for this track' : 'Play a track to begin')}</span>{activeLineText && <small className="active-lyric-context">{activeLineText}</small>}</>
             </motion.div>
           </AnimatePresence>
           <div className="stage-footer"><span>{activeLine >= 0 ? `LINE ${String(activeLine + 1).padStart(2, '0')} / ${String(lines.length).padStart(2, '0')}` : 'AWAITING LYRICS'}</span><span>BRANCH DENSITY {density}</span></div>
