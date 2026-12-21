@@ -38,7 +38,15 @@ export default function App() {
     const unsubscribe = window.lyricflow.onMediaSessionChanged(snapshot => {
       if (!mounted) return;
       setMedia(snapshot);
-      setPlaybackPosition(snapshot?.position ?? 0);
+      setPlaybackPosition(position => {
+        if (!snapshot) return 0;
+        if (!snapshot.isPlaying) return snapshot.position;
+        // Ignore small/stale polling corrections while playback is advancing locally.
+        // A larger jump is treated as an intentional seek or track-position change.
+        return Math.abs(snapshot.position - position) > 1.25
+          ? snapshot.position
+          : position;
+      });
     });
     return () => { mounted = false; unsubscribe(); };
   }, []);
