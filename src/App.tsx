@@ -202,8 +202,8 @@ export default function App() {
           <div className="stage-meta"><span>{lyricLabel}</span><span>MEDIA DETECTION <i /></span></div>
           <BranchVisualizer lyrics={words} active={activeWord} progress={duration > 0 ? playbackPosition / duration : 0} playing={playing} density={density} />
           <AnimatePresence mode="wait">
-            <motion.div key={activeWord >= 0 ? activeWord : lyricsStatus} className="active-lyric" initial={{ opacity: 0, y: 8, filter: 'blur(5px)' }} animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }} exit={{ opacity: 0, y: -6 }} transition={{ duration: .28 }}>
-              <><span>{activeWordText || (lyricsStatus === 'loading' ? 'Finding your lyrics…' : lyricsStatus === 'error' ? 'Lyrics unavailable' : lyricsStatus === 'not-found' ? 'No lyrics found for this track' : 'Play a track to begin')}</span>{activeLineText && <small className="active-lyric-context">{activeLineText}</small>}</>
+            <motion.div key={trackKey + '|' + lyricsStatus + '|' + activeWord} className="active-lyric" initial={{ opacity: 0, y: 8, filter: 'blur(5px)' }} animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }} exit={{ opacity: 0, y: -6 }} transition={{ duration: .28 }}>
+              <><span>{lyricsStatus === 'ready' && activeWordText ? activeWordText : lyricsStatus === 'loading' ? 'Finding your lyrics…' : lyricsStatus === 'error' ? 'Lyrics unavailable' : lyricsStatus === 'not-found' ? 'No lyrics found for this track' : 'Play a track to begin'}</span>{lyricsStatus === 'ready' && activeLineText && <small className="active-lyric-context">{activeLineText}</small>}</>
             </motion.div>
           </AnimatePresence>
           <div className="stage-footer"><span>{activeLine >= 0 ? `LINE ${String(activeLine + 1).padStart(2, '0')} / ${String(lines.length).padStart(2, '0')}` : 'AWAITING LYRICS'}</span><span>BRANCH DENSITY {density}</span></div>
