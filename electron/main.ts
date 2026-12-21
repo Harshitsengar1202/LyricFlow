@@ -115,7 +115,13 @@ ipcMain.handle('media-session:get', () => ({
 
 app.whenReady().then(() => {
   createWindow();
-  startWindowsMediaMonitor();
+  // SMTC native initialization is temporarily opt-in while isolating startup freezes.
+  // Set LYRICFLOW_ENABLE_SMTC=1 to enable it for diagnostics.
+  if (process.env.LYRICFLOW_ENABLE_SMTC === '1') {
+    setTimeout(() => startWindowsMediaMonitor(), 1500);
+  } else {
+    nativeUnavailableReason = 'System media detection is temporarily disabled during startup diagnostics.';
+  }
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
