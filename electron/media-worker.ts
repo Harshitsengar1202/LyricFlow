@@ -1,4 +1,5 @@
-import { parentPort } from 'node:worker_threads';
+type ParentPort = { postMessage: (message: unknown) => void; on: (event: 'message', listener: (event: { data: any }) => void) => void };
+declare const process: NodeJS.Process & { parentPort?: ParentPort };
 
 type NativeSession = {
   sourceAppId?: string;
@@ -23,7 +24,7 @@ let monitor: { sessions: NativeSession[]; destroy: () => void } | null = null;
 let poll: NodeJS.Timeout | null = null;
 
 function send(type: string, payload?: unknown) {
-  parentPort?.postMessage({ type, payload });
+  process.parentPort?.postMessage({ type, payload });
 }
 
 function stop() {
@@ -77,7 +78,7 @@ try {
   stop();
 }
 
-parentPort?.on('message', event => {
+process.parentPort?.on('message', event => {
   if (event.data?.type === 'stop') {
     stop();
     process.exit(0);
