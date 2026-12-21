@@ -12,7 +12,6 @@
     "electron:dev": "concurrently -k \"vite --host 127.0.0.1\" \"wait-on http://127.0.0.1:5173 && npm run compile:electron && cross-env VITE_DEV_SERVER_URL=http://127.0.0.1:5173 electron .\""
   },
   "dependencies": {
-    "@coooookies/windows-smtc-monitor": "^1.0.12",
     "framer-motion": "^11.11.17",
     "lucide-react": "^0.468.0",
     "react": "^18.3.1",
@@ -41,8 +40,7 @@
     "files": [
       "dist/**/*",
       "dist-electron/**/*",
-      "package.json",
-      "node_modules/**/*"
+      "package.json"
     ],
     "mac": {
       "target": [
@@ -54,5 +52,8 @@
         "nsis"
       ]
     }
+  },
+  "optionalDependencies": {
+    "@coooookies/windows-smtc-monitor": "^1.0.12"
   }
 }
