@@ -72,7 +72,7 @@ function startWindowsMediaMonitor() {
     });
     mediaWorker.on('exit', (code) => {
       mediaWorker = null;
-      if (code !== 0 && !app.isQuitting) {
+      if (code !== 0) {
         nativeUnavailableReason = `Media monitor exited unexpectedly (code ${code}).`;
         publishMediaSnapshot(null);
       }
