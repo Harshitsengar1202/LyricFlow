@@ -116,7 +116,29 @@ function isMatchingRecord(record: LrclibRecord, track: TrackMetadata): boolean {
   if (!recordTitle || !requestedTitle || !recordArtist || !requestedArtist) return false;
   const titleMatches = recordTitle === requestedTitle;
   const artistMatches = recordArtist === requestedArtist || recordArtist.includes(requestedArtist) || requestedArtist.includes(recordArtist);
-  return titleMatches && artistMatches;
+  if (!titleMatches || !artistMatches) return false;
+
+  // If both durations are known, reject a different edit/remix rather than
+  // accepting its lyric timestamps for the currently playing recording.
+  if (track.duration && track.duration > 0 && record.duration && record.duration > 0) {
+    if (Math.abs(record.duration - track.duration) > 12) return false;
+  }
+  return true;
+}
+
+function scoreRecord(record: LrclibRecord, track: TrackMetadata): number {
+  let score = 0;
+  const album = normalizeTitle(track.album || '');
+  const recordAlbum = normalizeTitle(record.albumName || '');
+  if (album && recordAlbum && album === recordAlbum) score += 100;
+
+  if (track.duration && track.duration > 0 && record.duration && record.duration > 0) {
+    score += Math.max(0, 50 - Math.abs(record.duration - track.duration) * 4);
+  }
+
+  // Prefer synced lyrics over plain text when both recordings are otherwise comparable.
+  if (record.syncedLyrics) score += 10;
+  return score;
 }
 
 export async function fetchTrackLyrics(track: TrackMetadata, signal?: AbortSignal): Promise<TrackLyrics | null> {
@@ -134,7 +156,12 @@ export async function fetchTrackLyrics(track: TrackMetadata, signal?: AbortSigna
   }
   const searchParams = new URLSearchParams({ track_name: track.title, artist_name: track.artist });
   const results = await requestJson<LrclibRecord[]>(API + '/search?' + searchParams.toString(), signal);
-  // Ignore common version suffixes, but still require the same artist and base title.
-  const best = results.find(item => isMatchingRecord(item, track));
+  // Several uploads can share the same title and artist but have different
+  // edits and lyric offsets. Choose the closest album/duration match, not the
+  // first search result returned by the service.
+  const candidates = results
+    .filter(item => isMatchingRecord(item, track))
+    .sort((a, b) => scoreRecord(b, track) - scoreRecord(a, track));
+  const best = candidates[0];
   return best ? toTrackLyrics(best, track) : null;
 }
