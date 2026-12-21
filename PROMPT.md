@@ -18,7 +18,7 @@ The intended look is **not** a botanical tree, not a radial mind map, and not a 
 
 ## Core behaviour
 
-1. Display actual lyrics from the selected music provider.
+1. Display actual lyrics matched to the detected or selected track.
 2. Parse LRC timestamps and synchronize line-level lyrics to playback position.
 3. Use word-level timestamps when the provider supplies them. If only line-level timestamps exist, implement a clearly-labelled estimated word progression; do not falsely claim exact word synchronization.
 4. Generate stable lyric nodes and edges. Use deterministic layout so nodes do not randomly jump on every render.
@@ -29,35 +29,44 @@ The intended look is **not** a botanical tree, not a radial mind map, and not a 
 ## Desktop application
 
 - Electron + React + TypeScript + Vite.
-- Secure Electron defaults: `contextIsolation: true`, `nodeIntegration: false`, minimal validated preload/IPC bridge.
+- Secure Electron defaults: context isolation enabled, Node integration disabled, minimal validated preload/IPC bridge.
 - Main dashboard and a separate transparent, frameless, always-on-top lyrics overlay window.
 - Overlay can be dragged, repositioned, resized, shown/hidden, and assigned to a monitor.
 - Optional click-through mode, opacity control, and global keyboard shortcuts.
 - Windows and macOS packaging with electron-builder.
 
-## Music and lyrics integrations
+## Media-session integrations
 
-- Spotify integration using OAuth 2.0 Authorization Code with PKCE.
-- Read current track, artist, album art, duration, playback state, and playback position through supported Spotify endpoints.
-- Design a provider interface so Apple Music can be added later without rewriting the visualizer.
-- Lyrics provider adapter for LRCLIB or another legally usable lyrics source.
-- Handle API errors, rate limits, unavailable lyrics, instrumental tracks, and stale playback state.
-- Never hardcode client secrets. Keep tokens out of renderer code and use secure storage.
-- Do not scrape private music-service endpoints or bypass DRM.
+- Prefer operating-system media-session APIs over audio capture or provider-specific scraping.
+- Windows: use Global System Media Transport Controls (GSMTC) to enumerate exposed sessions and read title, artist, album, playback state, and timeline position.
+- Treat the Windows session as unavailable when the player/browser does not publish a compatible media session. Do not promise universal detection.
+- Keep a platform adapter interface so macOS and Linux implementations can be added independently.
+- YouTube Music may be supported when the browser publishes a compatible Windows media session. Only investigate a browser extension or other integration as a separately scoped fallback, using supported interfaces.
+- Do not integrate Spotify playback synchronization. Do not scrape private music-service endpoints, capture system audio, or bypass DRM.
+
+## Lyrics integrations
+
+- Create a lyrics provider adapter for LRCLIB or another legally usable lyrics source.
+- Match by title and artist, handle ambiguous matches, instrumental tracks, missing lyrics, API errors, rate limits, and stale results.
+- Parse LRC timestamps and preserve multiple timestamps per line.
+- Do not claim exact word synchronization when only line-level timestamps are available; label estimated word timing clearly.
+- Keep provider requests and parsing outside the visualizer component.
 
 ## UI and customization
 
-- Main dashboard: current track, connection state, visualization preview, playback controls, theme/settings.
+- Main dashboard: detected media track, connection state, visualization preview, playback controls where supported, and settings.
 - Branches is the signature mode. Additional modes may include clean floating lyrics and a restrained kinetic-typography mode.
 - Customizable node density, line opacity, branch spread, word scale, active-word glow, font, animation speed, frame visibility, and color palette.
 - Include accessible controls, loading/error/empty states, reduced-motion support, and keyboard navigation.
+- Clearly distinguish live media metadata, synchronized lyrics, and demo placeholders in the UI.
 
 ## Engineering requirements
 
-- Modular architecture: Electron main, preload, renderer, music providers, lyrics providers, synchronization engine, visualizer engine, settings persistence.
+- Modular architecture: Electron main, preload, renderer, media-session providers, lyrics providers, synchronization engine, visualizer engine, settings persistence.
 - Strict TypeScript, reusable components, clear types, input validation, error handling, and meaningful tests.
-- Include mock/demo mode, but visibly label simulated data and never confuse it with real Spotify playback.
-- Provide `.env.example`, setup instructions, build instructions, and troubleshooting documentation.
+- Keep native media-session modules in Electron main; expose only a minimal typed IPC API.
+- Include mock/demo mode, but visibly label simulated data and never confuse it with live media or lyrics.
+- Provide setup instructions, build instructions, and troubleshooting documentation.
 - Build and test in small milestones. Do not stop at a static dashboard or screenshot.
 
 ## Deliverables
@@ -65,7 +74,7 @@ The intended look is **not** a botanical tree, not a radial mind map, and not a 
 - Complete source code and project structure.
 - Runnable development setup.
 - Windows installer and macOS DMG build configuration.
-- README, environment example, tests, and architecture notes.
+- README, tests, and architecture notes.
 - A working Branches visualizer driven by real lyric timestamps.
 
-Start by inspecting the existing LyricFlow starter project and preserving its working code. Implement the visualizer and playback timeline first, then Spotify, lyrics retrieval, native overlay, settings, tests, and packaging. At every stage distinguish implemented features from placeholders.
+Start by inspecting the existing LyricFlow project and preserving its working code. Implement and verify Windows media-session detection first, then lyrics retrieval and synchronization, local audio/LRC fallback, other platform adapters, native overlay, settings, tests, and packaging. At every stage distinguish implemented features from placeholders.
