@@ -1,13 +1,5 @@
-import { app, BrowserWindow, ipcMain } from 'electron';
+import { app, BrowserWindow, ipcMain, utilityProcess } from 'electron';
 import path from 'node:path';
-
-type NativeSession = {
-  sourceAppId?: string;
-  media?: { title?: string; artist?: string; albumTitle?: string };
-  playback?: { playbackStatus?: number };
-  timeline?: { position?: number; duration?: number };
-  lastUpdatedTime?: number;
-};
 
 type MediaSnapshot = {
   sourceAppId: string;
@@ -21,8 +13,7 @@ type MediaSnapshot = {
 };
 
 let mainWindow: BrowserWindow | null = null;
-let mediaMonitor: { sessions: NativeSession[]; destroy: () => void } | null = null;
-let mediaPoll: NodeJS.Timeout | null = null;
+let mediaWorker: ReturnType<typeof utilityProcess.fork> | null = null;
 let latestSnapshot: MediaSnapshot | null = null;
 let nativeUnavailableReason: string | null = null;
 
@@ -64,46 +55,31 @@ function startWindowsMediaMonitor() {
   }
 
   try {
-    // Keep the native module in Electron's main process; never expose Node APIs to the renderer.
-    const { SMTCMonitor } = require('@coooookies/windows-smtc-monitor');
-    mediaMonitor = new SMTCMonitor();
-
-    const publishCurrent = () => {
-      const sessions = mediaMonitor?.sessions ?? [];
-      const current = SMTCMonitor.getCurrentMediaSession()
-        ?? sessions.find(session => session.playback?.playbackStatus === 4)
-        ?? sessions[0];
-
-      if (!current?.media?.title) {
-        publishMediaSnapshot(null);
-        return;
+    // Native SMTC work runs in an isolated Electron utility process so it cannot block the UI.
+    mediaWorker = utilityProcess.fork(path.join(__dirname, 'media-worker.js'), [], {
+      serviceName: 'LyricFlow Media Monitor',
+    });
+    mediaWorker.on('message', (event) => {
+      const message = event.data as { type?: string; payload?: unknown };
+      if (message.type === 'snapshot') {
+        publishMediaSnapshot((message.payload as MediaSnapshot | null) ?? null);
+      } else if (message.type === 'error') {
+        nativeUnavailableReason = String(message.payload ?? 'Media monitor failed.');
+        console.error('[LyricFlow] Media worker:', nativeUnavailableReason);
+      } else if (message.type === 'ready') {
+        nativeUnavailableReason = null;
       }
-
-      const duration = Math.max(0, Number(current.timeline?.duration ?? 0));
-      const basePosition = Math.max(0, Number(current.timeline?.position ?? 0));
-      const isPlaying = current.playback?.playbackStatus === 4;
-      const updatedAt = Number(current.lastUpdatedTime ?? Date.now());
-      const drift = isPlaying ? Math.max(0, (Date.now() - updatedAt) / 1000) : 0;
-      const position = Math.min(duration || Number.POSITIVE_INFINITY, basePosition + drift);
-
-      publishMediaSnapshot({
-        sourceAppId: String(current.sourceAppId ?? 'Unknown app'),
-        title: String(current.media.title ?? 'Unknown title'),
-        artist: String(current.media.artist ?? ''),
-        album: String(current.media.albumTitle ?? ''),
-        position,
-        duration,
-        isPlaying,
-        detectedAt: Date.now(),
-      });
-    };
-
-    publishCurrent();
-    mediaPoll = setInterval(publishCurrent, 500);
+    });
+    mediaWorker.on('exit', (code) => {
+      mediaWorker = null;
+      if (code !== 0 && !app.isQuitting) {
+        nativeUnavailableReason = `Media monitor exited unexpectedly (code ${code}).`;
+        publishMediaSnapshot(null);
+      }
+    });
   } catch (error) {
-    nativeUnavailableReason = error instanceof Error ? error.message : 'Could not initialize Windows media detection.';
-    console.error('[LyricFlow] Windows media monitor failed:', error);
-    publishMediaSnapshot(null);
+    nativeUnavailableReason = error instanceof Error ? error.message : 'Could not start media detection.';
+    console.error('[LyricFlow] Could not start media worker:', error);
   }
 }
 
@@ -115,13 +91,8 @@ ipcMain.handle('media-session:get', () => ({
 
 app.whenReady().then(() => {
   createWindow();
-  // SMTC native initialization is temporarily opt-in while isolating startup freezes.
-  // Set LYRICFLOW_ENABLE_SMTC=1 to enable it for diagnostics.
-  if (process.env.LYRICFLOW_ENABLE_SMTC === '1') {
-    setTimeout(() => startWindowsMediaMonitor(), 1500);
-  } else {
-    nativeUnavailableReason = 'System media detection is temporarily disabled during startup diagnostics.';
-  }
+  // Start media detection after the UI is created; native work stays outside the main process.
+  setTimeout(startWindowsMediaMonitor, 1500);
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
@@ -129,10 +100,8 @@ app.whenReady().then(() => {
 });
 
 app.on('before-quit', () => {
-  if (mediaPoll) clearInterval(mediaPoll);
-  mediaPoll = null;
-  mediaMonitor?.destroy();
-  mediaMonitor = null;
+  mediaWorker?.kill();
+  mediaWorker = null;
 });
 
 app.on('window-all-closed', () => {
