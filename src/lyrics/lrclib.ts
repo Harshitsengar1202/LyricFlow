@@ -84,24 +84,25 @@ async function requestJson<T>(url: string, signal?: AbortSignal): Promise<T> {
 
 type LyricsfileWord = { text?: unknown; start_ms?: unknown };
 type LyricsfileLine = { text?: unknown; start_ms?: unknown; words?: LyricsfileWord[] };
-type LyricsfileDocument = { version?: unknown; lines?: LyricsfileLine[] };
+type LyricsfileDocument = { version?: unknown; metadata?: { offset_ms?: unknown }; lines?: LyricsfileLine[] };
 
 function parseWordSyncedLyrics(source: string): LyricLine[] {
   try {
     const document = parseYaml(source) as LyricsfileDocument;
     if (document?.version !== '1.0' || !Array.isArray(document.lines)) return [];
     const lines: LyricLine[] = [];
+    const offsetMs = typeof document.metadata?.offset_ms === 'number' ? document.metadata.offset_ms : 0;
     for (const line of document.lines) {
       if (typeof line.text !== 'string' || typeof line.start_ms !== 'number') continue;
       const words = Array.isArray(line.words)
         ? line.words
             .filter((word): word is LyricsfileWord => typeof word?.text === 'string' && typeof word.start_ms === 'number')
-            .map(word => ({ word: (word.text as string).trim(), time: (word.start_ms as number) / 1000 }))
+            .map(word => ({ word: (word.text as string).trim(), time: ((word.start_ms as number) + offsetMs) / 1000 }))
             .filter(word => word.word.length > 0)
             .sort((a, b) => a.time - b.time)
         : [];
       lines.push({
-        time: line.start_ms / 1000,
+        time: (line.start_ms + offsetMs) / 1000,
         text: line.text,
         ...(words.length ? { words } : {}),
       });
@@ -186,6 +187,7 @@ function scoreRecord(record: LrclibRecord, track: TrackMetadata): number {
   }
 
   // Prefer synced lyrics over plain text when both recordings are otherwise comparable.
+  if (record.hasWordSync) score += 1000;
   if (record.syncedLyrics) score += 10;
   return score;
 }
@@ -195,22 +197,34 @@ export async function fetchTrackLyrics(track: TrackMetadata, signal?: AbortSigna
   const params = new URLSearchParams({ track_name: track.title, artist_name: track.artist });
   if (track.album?.trim()) params.set('album_name', track.album);
   if (track.duration && track.duration > 0) params.set('duration', String(Math.round(track.duration)));
+  let exactMatch: TrackLyrics | null = null;
   try {
     const exact = await requestJson<LrclibRecord>(API + '/get?' + params.toString(), signal);
     // Validate even /get: never trust a fuzzy API match blindly.
-    if (isMatchingRecord(exact, track)) return toTrackLyrics(exact, track);
+    if (isMatchingRecord(exact, track)) {
+      exactMatch = toTrackLyrics(exact, track);
+      if (exactMatch?.wordSynced) return exactMatch;
+    }
   } catch (error) {
     if (signal?.aborted) throw error;
     if (!(error instanceof Error) || error.message !== 'Lyrics not found.') throw error;
   }
+
   const searchParams = new URLSearchParams({ track_name: track.title, artist_name: track.artist });
-  const results = await requestJson<LrclibRecord[]>(API + '/search?' + searchParams.toString(), signal);
-  // Several uploads can share the same title and artist but have different
-  // edits and lyric offsets. Choose the closest album/duration match, not the
-  // first search result returned by the service.
-  const candidates = results
-    .filter(item => isMatchingRecord(item, track))
-    .sort((a, b) => scoreRecord(b, track) - scoreRecord(a, track));
-  const best = candidates[0];
-  return best ? toTrackLyrics(best, track) : null;
+  try {
+    const results = await requestJson<LrclibRecord[]>(API + '/search?' + searchParams.toString(), signal);
+    // Prefer genuine word-sync data across matching recordings. Album and duration
+    // scoring keeps alternate edits from winning just because they have word timings.
+    const candidates = results
+      .filter(item => isMatchingRecord(item, track))
+      .sort((a, b) => scoreRecord(b, track) - scoreRecord(a, track));
+    const wordSynced = candidates.find(item => item.hasWordSync && item.lyricsfile);
+    if (wordSynced) return toTrackLyrics(wordSynced, track);
+    const best = candidates[0];
+    return best ? toTrackLyrics(best, track) : exactMatch;
+  } catch (error) {
+    if (signal?.aborted) throw error;
+    if (exactMatch) return exactMatch;
+    throw error;
+  }
 }
