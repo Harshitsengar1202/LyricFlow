@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type CSSProperties } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { AudioLines, ChevronDown, Maximize2, Pause, Play, Settings2, SkipBack, SkipForward, Volume2, Waves } from 'lucide-react';
 import BranchVisualizer from './components/BranchVisualizer';
@@ -17,6 +17,7 @@ export default function App() {
   const [lyricsStatus, setLyricsStatus] = useState<'idle' | 'loading' | 'ready' | 'not-found' | 'error'>('idle');
   const [lyricsError, setLyricsError] = useState<string | null>(null);
   const [playbackPosition, setPlaybackPosition] = useState(0);
+  const lastReportedPosition = useRef<number | null>(null);
 
   const trackKey = [media?.title, media?.artist, media?.album, media?.duration].join('|');
   const hasMedia = Boolean(media?.title);
@@ -38,12 +39,16 @@ export default function App() {
     const unsubscribe = window.lyricflow.onMediaSessionChanged(snapshot => {
       if (!mounted) return;
       setMedia(snapshot);
+      const previousReported = lastReportedPosition.current;
+      lastReportedPosition.current = snapshot?.position ?? null;
       setPlaybackPosition(position => {
         if (!snapshot) return 0;
-        if (!snapshot.isPlaying) return snapshot.position;
-        // Ignore small/stale polling corrections while playback is advancing locally.
-        // A larger jump is treated as an intentional seek or track-position change.
-        return Math.abs(snapshot.position - position) > 1.25
+        if (!snapshot.isPlaying || previousReported === null) return snapshot.position;
+
+        // Accept advancing media timestamps and intentional seeks. Ignore repeated stale
+        // positions so polling cannot keep snapping the local playback clock backwards.
+        const reportedDelta = snapshot.position - previousReported;
+        return reportedDelta > 0.15 || reportedDelta < -1.25
           ? snapshot.position
           : position;
       });
