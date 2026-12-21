@@ -41,8 +41,10 @@ try {
 
   const publish = () => {
     const sessions = monitor?.sessions ?? [];
-    const current = SMTCMonitor.getCurrentMediaSession()
-      ?? sessions.find(session => session.playback?.playbackStatus === 4)
+    // Prefer a session that is actively playing over the monitor's cached
+    // "current" session, which can lag behind when switching between media apps.
+    const current = sessions.find(session => session.playback?.playbackStatus === 4)
+      ?? SMTCMonitor.getCurrentMediaSession()
       ?? sessions[0];
 
     if (!current?.media?.title) {
