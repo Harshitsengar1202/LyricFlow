@@ -70,7 +70,8 @@ function startWindowsMediaMonitor() {
 
     const publishCurrent = () => {
       const sessions = mediaMonitor?.sessions ?? [];
-      const current = sessions.find(session => session.playback?.playbackStatus === 4)
+      const current = SMTCMonitor.getCurrentMediaSession()
+        ?? sessions.find(session => session.playback?.playbackStatus === 4)
         ?? sessions[0];
 
       if (!current?.media?.title) {
