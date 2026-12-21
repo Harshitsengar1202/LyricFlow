@@ -61,3 +61,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 .settings-pop input{background:#47312a}
 .settings-pop p{font-size:9px;color:#81766b;line-height:1.5;margin:12px 0 0}
 @media(max-width:980px){.workspace{width:calc(100% - 40px);margin-top:28px}.topbar{padding:0 20px}}
+
+/* System media detection status */
+.track-tags span:last-child{max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.top-actions{white-space:nowrap}
