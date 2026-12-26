@@ -5,7 +5,7 @@ import BranchVisualizer from './components/BranchVisualizer';
 import { fetchTrackLyrics, type TrackLyrics } from './lyrics/lrclib';
 import type { MediaSessionSnapshot } from './vite-env';
 
-type LyricWord = { word: string; time: number };
+type LyricWord = { word: string; time: number; exact: boolean };
 
 export default function App() {
   const [density, setDensity] = useState(6);
@@ -112,7 +112,7 @@ export default function App() {
     return lines.flatMap((line, lineIndex) => {
       // Use real per-word timestamps whenever LRCLIB supplies them.
       if (line.words?.length) {
-        return line.words.map(item => ({ word: item.word, time: item.time }));
+        return line.words.map(item => ({ word: item.word, time: item.time, exact: true }));
       }
 
       const tokens = line.text.split(/\s+/).filter(Boolean);
@@ -138,14 +138,15 @@ export default function App() {
         return {
           word: token.replace(/^[^a-z0-9]+|[^a-z0-9]+$/gi, ''),
           time,
+          exact: false,
         };
       }).filter(item => item.word.length > 0);
-    });
+    }).sort((a, b) => a.time - b.time);
   }, [lines, duration]);
 
   const activeLine = useMemo(() => {
     if (!lines.length) return -1;
-    let index = 0;
+    let index = -1;
     for (let i = 0; i < lines.length; i++) {
       if (lines[i].time <= playbackPosition) index = i;
       else break;
@@ -155,7 +156,7 @@ export default function App() {
 
   const activeWord = useMemo(() => {
     if (!words.length) return -1;
-    let index = 0;
+    let index = -1;
     for (let i = 0; i < words.length; i++) {
       if (words[i].time <= playbackPosition) index = i;
       else break;
@@ -169,10 +170,12 @@ export default function App() {
   const sourceName = media?.sourceAppId ?? (mediaError ? 'MEDIA MONITOR UNAVAILABLE' : 'SYSTEM MEDIA SESSION');
   const activeLineText = activeLine >= 0 ? lines[activeLine]?.text : '';
   const activeWordText = activeWord >= 0 ? words[activeWord]?.word : '';
+  const exactWordCount = words.filter(word => word.exact).length;
+  const exactWordRatio = words.length ? exactWordCount / words.length : 0;
   const lyricLabel = lyricsStatus === 'loading'
     ? 'SEARCHING LRCLIB'
     : lyricsStatus === 'ready'
-      ? (lyrics?.wordSynced ? 'WORD-SYNCED · EXACT TIMING' : lyrics?.synced ? 'SYNCED LINES · ESTIMATED WORDS' : 'UNSYNCED · ESTIMATED TIMING')
+      ? (exactWordRatio === 1 && lyrics?.wordSynced ? 'WORD-SYNCED · EXACT TIMING' : exactWordRatio > 0 ? 'MIXED · EXACT + ESTIMATED' : lyrics?.synced ? 'SYNCED LINES · ESTIMATED WORDS' : 'UNSYNCED · ESTIMATED TIMING')
       : lyricsStatus === 'not-found'
         ? 'LYRICS NOT FOUND'
         : lyricsStatus === 'error'
