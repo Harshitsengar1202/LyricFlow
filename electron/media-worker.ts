@@ -1,6 +1,3 @@
-type ParentPort = { postMessage: (message: unknown) => void; on: (event: 'message', listener: (event: { data: any }) => void) => void };
-declare global { namespace NodeJS { interface Process { parentPort?: ParentPort } } }
-
 type NativeSession = {
   sourceAppId?: string;
   media?: { title?: string; artist?: string; albumTitle?: string };
@@ -30,23 +27,27 @@ function send(type: string, payload?: unknown) {
 function stop() {
   if (poll) clearInterval(poll);
   poll = null;
-  try { monitor?.destroy(); } catch {}
+  try {
+    monitor?.destroy();
+  } catch {}
   monitor = null;
 }
 
 try {
-  if (process.platform !== 'win32') throw new Error('System media detection is supported on Windows only.');
-  const { SMTCMonitor } = require('@coooookies/windows-smtc-monitor');
+  if (process.platform !== "win32")
+    throw new Error("System media detection is supported on Windows only.");
+  const { SMTCMonitor } = require("@coooookies/windows-smtc-monitor");
   monitor = new SMTCMonitor();
 
   const publish = () => {
     const sessions = monitor?.sessions ?? [];
-    const current = SMTCMonitor.getCurrentMediaSession()
-      ?? sessions.find(session => session.playback?.playbackStatus === 4)
-      ?? sessions[0];
+    const current =
+      SMTCMonitor.getCurrentMediaSession() ??
+      sessions.find((session) => session.playback?.playbackStatus === 4) ??
+      sessions[0];
 
     if (!current?.media?.title) {
-      send('snapshot', null);
+      send("snapshot", null);
       return;
     }
 
@@ -55,31 +56,39 @@ try {
     const isPlaying = current.playback?.playbackStatus === 4;
     const updatedAt = Number(current.lastUpdatedTime ?? Date.now());
     const drift = isPlaying ? Math.max(0, (Date.now() - updatedAt) / 1000) : 0;
-    const position = Math.min(duration || Number.POSITIVE_INFINITY, basePosition + drift);
+    const position = Math.min(
+      duration || Number.POSITIVE_INFINITY,
+      basePosition + drift,
+    );
 
     const snapshot: MediaSnapshot = {
-      sourceAppId: String(current.sourceAppId ?? 'Unknown app'),
-      title: String(current.media.title ?? 'Unknown title'),
-      artist: String(current.media.artist ?? ''),
-      album: String(current.media.albumTitle ?? ''),
+      sourceAppId: String(current.sourceAppId ?? "Unknown app"),
+      title: String(current.media.title ?? "Unknown title"),
+      artist: String(current.media.artist ?? ""),
+      album: String(current.media.albumTitle ?? ""),
       position,
       duration,
       isPlaying,
       detectedAt: Date.now(),
     };
-    send('snapshot', snapshot);
+    send("snapshot", snapshot);
   };
 
   publish();
   poll = setInterval(publish, 750);
-  send('ready');
+  send("ready");
 } catch (error) {
-  send('error', error instanceof Error ? error.message : 'Windows media monitor failed to initialize.');
+  send(
+    "error",
+    error instanceof Error
+      ? error.message
+      : "Windows media monitor failed to initialize.",
+  );
   stop();
 }
 
-process.parentPort?.on('message', event => {
-  if (event.data?.type === 'stop') {
+process.parentPort?.on("message", (event) => {
+  if (event.data?.type === "stop") {
     stop();
     process.exit(0);
   }
